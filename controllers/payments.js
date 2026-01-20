@@ -234,6 +234,21 @@ const handleStripeWebhook = async (req, res) => {
             }
           }
           
+          // Ensure account has stripe_customer_id set
+          if (subscription.customer) {
+            try {
+              const account = await AccountModel.findById(accountId, true);
+              if (account && !account.stripe_customer_id) {
+                await AccountModel.update(accountId, {
+                  stripe_customer_id: subscription.customer,
+                }, true); // Use admin client
+                console.log('Updated account with stripe_customer_id from subscription:', accountId, subscription.customer);
+              }
+            } catch (err) {
+              console.error('Error ensuring account has stripe_customer_id:', err);
+            }
+          }
+          
           // Check if subscription already exists (using Stripe subscription ID as id)
           const existingSubscription = await SubscriptionModel.findById(subscription.id);
           
@@ -241,6 +256,7 @@ const handleStripeWebhook = async (req, res) => {
             console.log('Subscription already exists, updating...');
             await SubscriptionModel.update(subscription.id, {
               status: subscription.status,
+              stripe_customer_id: subscription.customer, // Ensure stripe_customer_id is set
               product_id: subscriptionDataFromStripe.product_id,
               amount: subscriptionDataFromStripe.amount,
               currency: subscriptionDataFromStripe.currency,
@@ -268,6 +284,7 @@ const handleStripeWebhook = async (req, res) => {
                 console.log('Subscription already exists (duplicate key), updating instead...');
                 await SubscriptionModel.update(subscription.id, {
                   status: subscription.status,
+                  stripe_customer_id: subscription.customer, // Ensure stripe_customer_id is set
                   product_id: subscriptionDataFromStripe.product_id,
                   amount: subscriptionDataFromStripe.amount,
                   currency: subscriptionDataFromStripe.currency,
@@ -342,6 +359,7 @@ const handleStripeWebhook = async (req, res) => {
           // This is equivalent to PUT /api/subscriptions/:id
           const updateData = {
             status: updatedSubscription.status,
+            stripe_customer_id: updatedSubscription.customer, // Ensure stripe_customer_id is always set
             product_id: subscriptionDataFromStripe.product_id,
             amount: subscriptionDataFromStripe.amount,
             currency: subscriptionDataFromStripe.currency,
